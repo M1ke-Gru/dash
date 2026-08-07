@@ -4,19 +4,19 @@
 #include <string.h>
 #include <time.h>
 
-typedef struct task {
-  int id;
-  char *name;
-  char **tags;
-  time_t due;
-} Task;
-
 int main(void) {
   char cmdString[255];
-  registerAllCmds();
+  if (registerAllCmds()) {
+    freeCmds();
+    exit(EXIT_FAILURE);
+  }
   while (1) {
     printf("> ");
-    fflush(stdout);
+    int error = fflush(stdout);
+    if (error) {
+      perror("fflush");
+      exit(EXIT_FAILURE);
+    }
     if (!fgets(cmdString, sizeof cmdString, stdin)) {
       break;
     }
@@ -25,9 +25,8 @@ int main(void) {
       continue;
     }
     char *args = strtok(NULL, "\n");
-    char outBuff[255];
-    runCmd(cmdName, args, outBuff, sizeof outBuff);
+    runCmd(cmdName, args);
   }
-  free(CMD_STORE);
+  freeCmds();
   return 0;
 }

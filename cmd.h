@@ -1,10 +1,17 @@
+#pragma once
 #include <stdlib.h>
+
+typedef struct cmdReturn {
+  char *outBuff;
+  size_t outLen;
+  char *errorMsg;
+} CmdReturn;
 
 typedef struct cmdType {
   const char *name;
-  void (*cmd)(char *in, char *outBuff, size_t outLen, char **errorMsg);
+  CmdReturn (*cmd)(char *in);
 } CmdType;
-static CmdType *CMD_STORE = NULL;
 
-void runCmd(char *cmdName, char *in, char *outBuff, size_t outLen);
-void registerAllCmds();
+CmdReturn runCmd(char *cmdName, char *in);
+int registerAllCmds();
+void freeCmds(void);

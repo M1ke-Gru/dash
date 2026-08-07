@@ -1,50 +1,76 @@
 #include "cmd.h"
+#include "task_cmd.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
+static CmdType *CMD_STORE = NULL;
 static size_t LIST_SIZE = 0;
 
-void registerCmd(CmdType cmd) {
+static int registerCmd(CmdType cmd) {
   CmdType *temp = realloc(CMD_STORE, (LIST_SIZE + 1) * sizeof(CmdType));
   if (!temp) {
     perror("CmdType allocation failed");
-    exit(EXIT_FAILURE);
+    free(CMD_STORE);
+    return 1;
   }
   CMD_STORE = temp;
   CMD_STORE[LIST_SIZE++] = cmd;
+  return 0;
 }
 
-void runCmd(char *cmdName, char *in, char *outBuff, size_t outLen) {
-  char *errorMsg = NULL;
+CmdReturn runCmd(char *cmdName, char *in) {
+  CmdReturn result = {
+      .outBuff = NULL,
+      .outLen = 0,
+      .errorMsg = NULL,
+  };
   if (!cmdName) {
-    return;
+    result.errorMsg = "No command named such command.";
+    printf("%s\n", result.errorMsg);
+    return result;
   }
   for (size_t cmd_pos = 0; cmd_pos < LIST_SIZE; cmd_pos++) {
     if (strcmp(CMD_STORE[cmd_pos].name, cmdName) == 0) {
-      outBuff[0] = '\0';
-      CMD_STORE[cmd_pos].cmd(in, outBuff, outLen, &errorMsg);
-      if (errorMsg) {
-        printf("Error: %s\n", errorMsg);
-      } else if (outBuff[0]) {
-        printf("%s\n", outBuff);
+      result = CMD_STORE[cmd_pos].cmd(in);
+      if (result.errorMsg) {
+        printf("Error: %s\n", result.errorMsg);
+      } else if (result.outBuff) {
+        printf("%s\n", result.outBuff);
       }
-      return;
+      return result;
     }
   }
-  printf("No command named: %s\n", cmdName);
+  result.errorMsg = "This command does not exist";
+  return result;
 }
 
-void echo(char *in, char *outBuff, size_t outLen, char **errorMsg) {
+static CmdReturn echo(char *in) {
+  CmdReturn result = {
+      .outBuff = NULL,
+      .outLen = 0,
+      .errorMsg = NULL,
+  };
   if (!in) {
-    *errorMsg = "echo: nothing to echo";
-    return;
+    result.errorMsg = "echo: nothing to echo";
+    return result;
   }
-  snprintf(outBuff, outLen, "%s", in);
+  printf("%s\n", in);
+  return result;
 }
 
-void registerAllCmds() {
+int registerAllCmds(void) {
+  int status = 0;
   const CmdType echoCmd = {.name = "echo", .cmd = echo};
-  registerCmd(echoCmd);
+  status = registerCmd(echoCmd);
+  const CmdType taskCmd = {.name = "task", .cmd = runTask};
+  status = registerCmd(taskCmd);
+  status = registerAllTaskCmds();
+  return status;
+}
+
+void freeCmds(void) {
+  free(CMD_STORE);
+  freeTaskCmd();
 }
